@@ -80,6 +80,85 @@ Abrir Swagger UI:
 }
 ```
 
+## Documentación de la API
+
+FastAPI genera la documentación automáticamente a partir de los modelos Pydantic:
+
+| URL | Descripción |
+|---|---|
+| `http://127.0.0.1:8000/docs` | Swagger UI (permite probar los endpoints con "Try it out") |
+| `http://127.0.0.1:8000/redoc` | ReDoc (documentación de lectura) |
+| `http://127.0.0.1:8000/openapi.json` | Esquema OpenAPI en JSON |
+
+### Referencia de endpoints
+
+#### `POST /genetico`
+
+| Campo | Tipo | Restricción |
+|---|---|---|
+| `mensaje_oculto` | string | 1 a 100 caracteres imprimibles |
+| `tam_poblacion` | int | > 10 y ≤ 500 |
+| `max_generaciones` | int | > 1 y ≤ 1000 |
+| `prob_cruce` | float | 0.0 a 1.0 |
+| `prob_mutacion` | float | 0.0 a 0.5 |
+
+Respuesta: `estado` (`exitoso` | `limite_generaciones`), `mensaje_oculto_objetivo`,
+`solucion_obtenida`, `aptitud_alcanzada`, `generaciones_ejecutadas`, `convergencia`,
+`historial_fitness_max`.
+
+#### `POST /arbol_decision`
+
+| Campo | Tipo | Restricción |
+|---|---|---|
+| `edad` | int | 18 a 100 |
+| `presion_sistolica` | int | 80 a 220 |
+| `colesterol` | int | 100 a 500 |
+| `frecuencia_max` | int | 60 a 220 |
+| `angina_ejercicio` | int | 0 o 1 |
+
+Respuesta: `estado`, `paciente_evaluado`, `clase_predicha` (0/1), `diagnostico_texto`,
+`probabilidad_riesgo` y `nivel_riesgo` (`Bajo` < 0.40, `Moderado` 0.40 a 0.69, `Alto` ≥ 0.70).
+
+#### `POST /cluster`
+
+| Campo | Tipo | Restricción |
+|---|---|---|
+| `k_clusters` | int | 2 a 10, y ≤ número de muestras |
+| `max_iteraciones` | int | > 5 y ≤ 500 |
+| `datos` | matriz de floats | mínimo 2 filas, rectangular, sin NaN ni infinitos |
+
+Respuesta: `estado`, `k_utilizado`, `num_muestras`, `centroides_finales`,
+`etiquetas_asignadas`, `inercia_wcss`.
+
+### Códigos de respuesta
+
+| Código | Cuándo ocurre |
+|---|---|
+| 200 | Solicitud válida |
+| 404 | Ruta inexistente |
+| 405 | Método distinto de POST en un endpoint de algoritmo |
+| 422 | Cuerpo vacío, JSON malformado, campo faltante o extra, tipo o rango inválido |
+
+## Pruebas automatizadas
+
+El archivo `test_api.py` contiene 68 pruebas con `pytest` y `TestClient` de FastAPI
+(no requiere levantar el servidor):
+
+- **Documentación:** `/`, `/docs`, `/redoc` y `/openapi.json` (título, versión, los tres POST y `extra="forbid"`).
+- **Cada POST:** respuesta válida con los ejemplos de este README, coherencia de los resultados
+  (nivel de riesgo vs. probabilidad, historial de aptitud no decreciente, puntos cercanos en el mismo
+  clúster), determinismo, valores en los límites permitidos.
+- **Validación:** valores fuera de rango, tipos incorrectos, campos faltantes o adicionales,
+  matriz no rectangular, `k_clusters` mayor que las muestras, mensaje no imprimible (todos devuelven 422).
+- **HTTP general:** GET (405), cuerpo vacío o JSON malformado (422), ruta inexistente (404).
+
+Instalar las dependencias de prueba y ejecutar:
+
+```powershell
+pip install pytest httpx
+pytest -v
+```
+
 ## Arquitectura
 
 ```text
@@ -87,6 +166,7 @@ proyecto_final_ia/
 ├── main.py
 ├── models.py
 ├── services.py
+├── test_api.py
 ├── requirements.txt
 └── README.md
 ```
